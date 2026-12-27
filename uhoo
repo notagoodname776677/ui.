@@ -1,0 +1,1623 @@
+--[[
+Documentation:
+
+    function Library:Window(Data: table
+        Size: UDim2,
+        MenuKey: EnumItem
+    )
+
+    function Window:Tab(Data: table
+        Name: string
+    )
+
+    function Tab:Section(Data: table
+        Name: string,
+        Side: string ("Left" or "Right")
+    )
+
+    function Section:Label(Data: table
+        Name: string
+    )
+
+    function Section:Toggle(Data: table
+        Name: string,
+        Default: boolean,
+        Flag: string,
+        Callback: function,
+        SaveInConfig: boolean
+    )
+
+    function Section:Button(Data: table
+        Name: string,
+        Callback: function
+    )
+
+    function Section:Slider(Data: table
+        Name: string,
+        Minimum: number,
+        Maximum: number,
+        Increment: number,
+        Default: number,
+        Suffix: string,
+        Flag: string,
+        Callback: function
+    )
+
+    function Section:Textbox(Data: table
+        Name: string,
+        Default: string,
+        Placeholder: string,
+        Flag: string,
+        Callback: function,
+        SaveInConfig: boolean
+    )
+
+    function Section:Dropdown(Data: table
+        Name: string,
+        Options: table,
+        Default: string or table,
+        Flag: string,
+        Multi: boolean,
+        Callback: function,
+        SaveInConfig: boolean
+    )
+
+    function Section:MultiDropdown(Data: table
+        Name: string,
+        Options: table,
+        Default: table,
+        Flag: string,
+        Callback: function
+    )
+
+    function Section:Keybind(Data: table
+        Name: string,
+        Mode: string ("Toggle", "Hold" or "Always"),
+        Default: string (KeyCode name or MouseButton1/2/3),
+        Flag: string,
+        Callback: function(IsActive: boolean)
+    )
+
+    function Label:Keybind(Data: table
+        Name: string,
+        Mode: string,
+        Default: string,
+        Flag: string,
+        Callback: function(IsActive: boolean)
+    )
+
+    function Toggle:Keybind(Data: table
+        Name: string,
+        Mode: string,
+        Default: string,
+        Flag: string,
+        Callback: function(IsActive: boolean)
+    )
+
+    function Label:Colorpicker(Data: table
+        Name: string,
+        Default: Color3,
+        Alpha: boolean,
+        Flag: string,
+        Callback: function(Color: Color3, Alpha: number)
+    )
+
+    function Toggle:Colorpicker(Data: table
+        Name: string,
+        Default: Color3,
+        Alpha: boolean,
+        Flag: string,
+        Callback: function(Color: Color3, Alpha: number)
+    )
+
+    function Library:SaveConfig(ConfigName: string)
+    function Library:LoadConfig(ConfigName: string)
+    function Library:DeleteConfig(ConfigName: string)
+    function Library:ListConfigs()
+    function Library:Unload()
+
+    Library.Flags[Flag]              value of any component
+    Library.Flags[Flag .. "Active"]  keybind final state (boolean)
+    Library.Flags[Flag .. "Mode"]    keybind mode (string)
+    Library.Flags[Flag .. "Alpha"]   colorpicker alpha (number from 0 to 1, only when Alpha = true)
+]]
+
+local UserInputService = game:GetService( "UserInputService" )
+local LocalMouse = game:GetService( "Players" ).LocalPlayer:GetMouse()
+
+if not isfolder( "Library" ) then
+    makefolder( "Library" )
+end
+if not isfolder( "Library/assets" ) then
+    makefolder( "Library/assets" )
+end
+if not isfolder( "Library/configs" ) then
+    makefolder( "Library/configs" )
+end
+
+if not isfile( "Library/assets/ProggyClean.ttf" ) then
+    writefile( "Library/assets/ProggyClean.ttf" , game:HttpGet( "https://github.com/chrissimpkins/codeface/raw/refs/heads/master/fonts/proggy-clean/ProggyClean.ttf" ) )
+end
+if not isfile( "Library/assets/ProggyCleanBold.ttf" ) then
+    writefile( "Library/assets/ProggyCleanBold.ttf" , game:HttpGet( "https://github.com/elysiumlovefemboys/Fonts/raw/refs/heads/main/ToUSE/ProggyCleanBold.ttf" ) )
+end
+
+if isfile( "Library/assets/ProggyClean.font" ) then
+    delfile( "Library/assets/ProggyClean.font" )
+end
+writefile( "Library/assets/ProggyClean.font" , game:GetService( "HttpService" ):JSONEncode( {
+    name = "ProggyClean";
+    faces = { { name = "Normal"; weight = 400; style = "Normal"; assetId = getcustomasset( "Library/assets/ProggyClean.ttf" ); } };
+} ) )
+
+if isfile( "Library/assets/ProggyCleanBold.font" ) then
+    delfile( "Library/assets/ProggyCleanBold.font" )
+end
+writefile( "Library/assets/ProggyCleanBold.font" , game:GetService( "HttpService" ):JSONEncode( {
+    name = "ProggyCleanBold";
+    faces = { { name = "Normal"; weight = 400; style = "Normal"; assetId = getcustomasset( "Library/assets/ProggyCleanBold.ttf" ); } };
+} ) )
+
+local ImageLinks = {
+    ["Sat"] = { "Sat.png" , "https://github.com/sametexe001/images/blob/main/saturation.png?raw=true" };
+    ["Val"] = { "Val.png" , "https://github.com/sametexe001/images/blob/main/value.png?raw=true" };
+    ["Scrollbar"] = { "Scrollbar.png" , "https://github.com/sametexe001/images/blob/main/scrollbar.png?raw=true" };
+}
+
+local LoadedImages = {}
+for ImageName , ImageData in ImageLinks do
+    local ImagePath = "Library/assets/" .. ImageData[1]
+    if not isfile( ImagePath ) then
+        writefile( ImagePath , game:HttpGet( ImageData[2] ) )
+    end
+    LoadedImages[ImageName] = getcustomasset( ImagePath )
+end
+
+local ColorFromRGB = Color3.fromRGB
+local ColorFromHSV = Color3.fromHSV
+local NewUDim2 = UDim2.new
+local NewUDim = UDim.new
+local NewVector2 = Vector2.new
+local OffsetUDim2 = UDim2.fromOffset
+local LeftAlignment = Enum.TextXAlignment.Left
+local CenterAlignment = Enum.TextXAlignment.Center
+local RightAlignment = Enum.TextXAlignment.Right
+local OuterStroke = Enum.BorderStrokePosition.Outer
+local InnerStroke = Enum.BorderStrokePosition.Inner
+
+getgenv().Library = {
+    Flags = {};
+    FlagSetters = {};
+    Connections = {};
+    TweenSpeed = 0.1;
+    ListeningKeybind = false;
+    Images = LoadedImages;
+    RegularFont = Font.new( getcustomasset( "Library/assets/ProggyClean.font" ) , Enum.FontWeight.Regular , Enum.FontStyle.Normal );
+    BoldFont = Font.new( getcustomasset( "Library/assets/ProggyCleanBold.font" ) , Enum.FontWeight.Regular , Enum.FontStyle.Normal );
+    ShortKeyNames = {
+        RightShift = "RS";
+        LeftShift = "LS";
+        RightControl = "RC";
+        LeftControl = "LC";
+        RightAlt = "RA";
+        LeftAlt = "LA";
+        MouseButton1 = "M1";
+        MouseButton2 = "M2";
+        MouseButton3 = "M3";
+    };
+}
+Library.__index = Library
+
+local Theme = {
+    Colors = {
+        OutlineColor = ColorFromRGB( 0 , 0 , 0 );
+        InlineColor = ColorFromRGB( 55 , 55 , 55 );
+        BackgroundColor = ColorFromRGB( 40 , 40 , 40 );
+        ControlColor = ColorFromRGB( 90 , 90 , 90 );
+        HoverColor = ColorFromRGB( 110 , 110 , 110 );
+        UncheckedColor = ColorFromRGB( 80 , 80 , 80 );
+        LineColor = ColorFromRGB( 52 , 52 , 52 );
+        AccentColor = ColorFromRGB( 84 , 225 , 111 );
+        TextColor = ColorFromRGB( 255 , 255 , 255 );
+        ShadowColor = ColorFromRGB( 0 , 0 , 0 );
+    };
+    Registry = {};
+}
+
+for ThemeColorName in Theme.Colors do
+    Theme.Registry[ThemeColorName] = {}
+end
+
+function Library:CreateInstance( ClassName , Properties )
+    local NewInstance = Instance.new( ClassName )
+    NewInstance.Name = "\0"
+
+    if NewInstance:IsA( "GuiObject" ) then
+        NewInstance.BorderSizePixel = 0
+    end
+    if ClassName == "TextButton" then
+        NewInstance.AutoButtonColor = false
+        NewInstance.Text = ""
+    end
+
+    for PropertyName , PropertyValue in Properties do
+        if PropertyName ~= "Parent" then
+            NewInstance[PropertyName] = PropertyValue
+        end
+    end
+
+    NewInstance.Parent = Properties.Parent
+    return NewInstance
+end
+
+function Library:RegisterTheme( TargetInstance , ThemeColorName , PropertyName , IsActive )
+    table.insert( Theme.Registry[ThemeColorName] , { Instance = TargetInstance; Property = PropertyName; IsActive = IsActive } )
+end
+
+function Library:ChangeThemeColor( ThemeColorName , NewColor )
+    local Registry = Theme.Registry[ThemeColorName]
+
+    for Index = #Registry , 1 , -1 do
+        local Entry = Registry[Index]
+        if Entry.Instance.Parent == nil then
+            table.remove( Registry , Index )
+        elseif Entry.IsActive == nil or Entry.IsActive() then
+            Entry.Instance[Entry.Property] = NewColor
+        end
+    end
+
+    Theme.Colors[ThemeColorName] = NewColor
+end
+
+function Library:RegisterFlag( Component , Properties , SetFunction )
+    if Properties.SaveInConfig ~= false then
+        Library.FlagSetters[Component.Flag] = SetFunction
+    end
+end
+
+function Library:Connect( Signal , Callback )
+    local NewConnection = Signal:Connect( Callback )
+    table.insert( Library.Connections , NewConnection )
+    return NewConnection
+end
+
+function Library:PlayTween( TargetInstance , Properties , Speed )
+    local NewTween = game:GetService( "TweenService" ):Create( TargetInstance , TweenInfo.new( Speed or Library.TweenSpeed , Enum.EasingStyle.Linear ) , Properties )
+    NewTween:Play()
+    return NewTween
+end
+
+function Library:GetInputName( Input )
+    if Input.UserInputType == Enum.UserInputType.Keyboard then
+        return Input.KeyCode.Name
+    end
+    if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.MouseButton2 or Input.UserInputType == Enum.UserInputType.MouseButton3 then
+        return Input.UserInputType.Name
+    end
+    return nil
+end
+
+function Library:IsMouseOver( TargetInstance )
+    local Position , Size = TargetInstance.AbsolutePosition , TargetInstance.AbsoluteSize
+    return LocalMouse.X >= Position.X and LocalMouse.X <= Position.X + Size.X
+        and LocalMouse.Y >= Position.Y and LocalMouse.Y <= Position.Y + Size.Y
+end
+
+function Library:MeasureText( TextContent )
+    local BoundsParams = Instance.new( "GetTextBoundsParams" )
+    BoundsParams.Text = TextContent
+    BoundsParams.Font = Library.RegularFont
+    BoundsParams.Size = 12
+    BoundsParams.Width = 1000
+    local Success , TextBounds = pcall( game:GetService( "TextService" ).GetTextBoundsAsync , game:GetService( "TextService" ) , BoundsParams )
+    return Success and TextBounds.X or #TextContent * 7
+end
+
+function Library:AddStroke( ParentInstance , ThemeColorName , StrokePosition )
+    local NewStroke = Library:CreateInstance( "UIStroke" , {
+        Parent = ParentInstance;
+        ApplyStrokeMode = Enum.ApplyStrokeMode.Border;
+        LineJoinMode = Enum.LineJoinMode.Miter;
+        Color = Theme.Colors[ThemeColorName];
+        BorderStrokePosition = StrokePosition;
+    })
+    Library:RegisterTheme( NewStroke , ThemeColorName , "Color" )
+    return NewStroke
+end
+
+function Library:CreateText( ParentInstance , TextContent , TextSize , TextPosition , Alignment , FontFace , FontSize , ZIndex )
+    local Container = Library:CreateInstance( "Frame" , {
+        Parent = ParentInstance;
+        BackgroundTransparency = 1;
+        Size = TextSize;
+        Position = TextPosition;
+        ZIndex = ZIndex or 1;
+    })
+
+    local ShadowLabel = Library:CreateInstance( "TextLabel" , {
+        Parent = Container;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        Position = OffsetUDim2( 1 , 1 );
+        FontFace = FontFace;
+        Text = TextContent;
+        TextColor3 = Theme.Colors.ShadowColor;
+        TextSize = FontSize or 12;
+        TextXAlignment = Alignment or CenterAlignment;
+        TextYAlignment = Enum.TextYAlignment.Center;
+        ZIndex = ZIndex or 1;
+    })
+
+    local MainLabel = Library:CreateInstance( "TextLabel" , {
+        Parent = Container;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        FontFace = FontFace;
+        Text = TextContent;
+        TextColor3 = Theme.Colors.TextColor;
+        TextSize = FontSize or 12;
+        TextXAlignment = Alignment or CenterAlignment;
+        TextYAlignment = Enum.TextYAlignment.Center;
+        ZIndex = ( ZIndex or 1 ) + 1;
+    })
+    Library:RegisterTheme( MainLabel , "TextColor" , "TextColor3" )
+
+    return Container , ShadowLabel , MainLabel
+end
+
+function Library:SetLabelText( ShadowLabel , MainLabel , NewText )
+    ShadowLabel.Text = NewText
+    MainLabel.Text = NewText
+end
+
+function Library:ClosePopup()
+    local CurrentPopup = Library.CurrentPopup
+    Library.CurrentPopup = nil
+    if CurrentPopup then
+        CurrentPopup.Close()
+    end
+end
+
+function Library:MakeDraggable( FrameToMove , MaximumHandleHeight )
+    local IsDragging = false
+    local DragStartPosition = nil
+    local FrameStartPosition = nil
+
+    Library:Connect( FrameToMove.InputBegan , function( Input )
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 and LocalMouse.Y - FrameToMove.AbsolutePosition.Y <= MaximumHandleHeight then
+            IsDragging = true
+            DragStartPosition = Input.Position
+            FrameStartPosition = FrameToMove.Position
+            Library:ClosePopup()
+        end
+    end)
+
+    Library:Connect( UserInputService.InputChanged , function( Input )
+        if IsDragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
+            local Delta = Input.Position - DragStartPosition
+            FrameToMove.Position = NewUDim2(
+                FrameStartPosition.X.Scale , FrameStartPosition.X.Offset + Delta.X ,
+                FrameStartPosition.Y.Scale , FrameStartPosition.Y.Offset + Delta.Y
+            )
+        end
+    end)
+
+    Library:Connect( UserInputService.InputEnded , function( Input )
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            IsDragging = false
+        end
+    end)
+end
+
+function Library:GetConfigAsJson()
+    local ConfigTable = {}
+    for FlagName , FlagValue in Library.Flags do
+        if Library.FlagSetters[FlagName] then
+            if typeof( FlagValue ) == "Color3" then
+                ConfigTable[FlagName] = { Color = FlagValue:ToHex() }
+            else
+                ConfigTable[FlagName] = FlagValue
+            end
+        end
+    end
+    return game:GetService( "HttpService" ):JSONEncode( ConfigTable )
+end
+
+function Library:LoadConfigFromJson( JsonText )
+    for FlagName , FlagValue in game:GetService( "HttpService" ):JSONDecode( JsonText ) do
+        local SetFunction = Library.FlagSetters[FlagName]
+        if SetFunction then
+            if type( FlagValue ) == "table" and FlagValue.Color then
+                FlagValue = Color3.fromHex( FlagValue.Color )
+            end
+            pcall( SetFunction , FlagValue )
+        end
+    end
+end
+
+function Library:SaveConfig( ConfigName )
+    writefile( "Library/configs/" .. ConfigName .. ".json" , Library:GetConfigAsJson() )
+end
+
+function Library:LoadConfig( ConfigName )
+    if isfile( "Library/configs/" .. ConfigName .. ".json" ) then
+        Library:LoadConfigFromJson( readfile( "Library/configs/" .. ConfigName .. ".json" ) )
+    end
+end
+
+function Library:DeleteConfig( ConfigName )
+    if isfile( "Library/configs/" .. ConfigName .. ".json" ) then
+        delfile( "Library/configs/" .. ConfigName .. ".json" )
+    end
+end
+
+function Library:ListConfigs()
+    local ConfigNames = {}
+    for _ , FilePath in listfiles( "Library/configs" ) do
+        local ConfigName = FilePath:match( "([^/\\]+)%.json$" )
+        if ConfigName then
+            table.insert( ConfigNames , ConfigName )
+        end
+    end
+    return ConfigNames
+end
+
+function Library:Unload()
+    for _ , ActiveConnection in Library.Connections do
+        ActiveConnection:Disconnect()
+    end
+    Library.Items:Destroy()
+    Library.Other:Destroy()
+    getgenv().Library = nil
+end
+
+Library.Items = Library:CreateInstance( "ScreenGui" , {
+    Parent = gethui and gethui() or game:GetService( "CoreGui" );
+    ResetOnSpawn = false;
+    DisplayOrder = 100;
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling;
+})
+
+Library.Other = Library:CreateInstance( "ScreenGui" , {
+    Parent = gethui and gethui() or game:GetService( "CoreGui" );
+    Enabled = false;
+})
+
+Library:Connect( UserInputService.InputBegan , function( Input )
+    if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.MouseButton2 then
+        return
+    end
+    local CurrentPopup = Library.CurrentPopup
+    if CurrentPopup and not Library:IsMouseOver( CurrentPopup.Frame ) and not Library:IsMouseOver( CurrentPopup.Button ) then
+        Library:ClosePopup()
+    end
+end)
+
+function Library:LayoutRight( RightWidgets )
+    local Offset = 1
+    for _ , Widget in RightWidgets do
+        Widget.Instance.Position = NewUDim2( 1 , -Offset , 0.5 , 0 )
+        Offset += Widget.Instance.Size.X.Offset + 6
+    end
+end
+
+function Library:Window( Properties )
+    local WindowComponent = {
+        Size = Properties.Size or NewUDim2( 0 , 420 , 0 , 288 );
+        MenuKey = Properties.MenuKey or Enum.KeyCode.RightShift;
+        Tabs = {};
+        Items = {};
+    }
+
+    local Items = WindowComponent.Items
+
+    Items.Window = Library:CreateInstance( "Frame" , {
+        Parent = Library.Items;
+        Position = NewUDim2( 0.5 , -WindowComponent.Size.X.Offset / 2 , 0.5 , -WindowComponent.Size.Y.Offset / 2 );
+        Size = WindowComponent.Size;
+        Active = true;
+        BackgroundColor3 = Theme.Colors.BackgroundColor;
+    })
+    Library:RegisterTheme( Items.Window , "BackgroundColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Window , "OutlineColor" , OuterStroke )
+    Library:AddStroke( Items.Window , "InlineColor" , InnerStroke )
+
+    Items.InnerFrame = Library:CreateInstance( "Frame" , {
+        Parent = Items.Window;
+        Position = NewUDim2( 0 , 4 , 0 , 4 );
+        Size = NewUDim2( 1 , -8 , 1 , -8 );
+        BackgroundColor3 = Theme.Colors.BackgroundColor;
+    })
+    Library:RegisterTheme( Items.InnerFrame , "BackgroundColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.InnerFrame , "InlineColor" , InnerStroke )
+
+    Items.TabButtons = Library:CreateInstance( "Frame" , {
+        Parent = Items.InnerFrame;
+        BackgroundTransparency = 1;
+        Position = NewUDim2( 0 , 5 , 0 , 1 );
+        Size = NewUDim2( 1 , -10 , 0 , 28 );
+    })
+    Library:CreateInstance( "UIListLayout" , {
+        Parent = Items.TabButtons;
+        FillDirection = Enum.FillDirection.Horizontal;
+        Padding = NewUDim( 0 , 6 );
+        SortOrder = Enum.SortOrder.LayoutOrder;
+    })
+
+    Items.PageHolder = Library:CreateInstance( "Frame" , {
+        Parent = Items.InnerFrame;
+        BackgroundTransparency = 1;
+        Position = NewUDim2( 0 , 0 , 0 , 30 );
+        Size = NewUDim2( 1 , 0 , 1 , -30 );
+    })
+
+    Library:MakeDraggable( Items.Window , 33 )
+
+    Library:Connect( UserInputService.InputBegan , function( Input , WasProcessedByGame )
+        local MenuKeyName = Library.Flags["MenuKey"] or WindowComponent.MenuKey.Name
+        if not Library.ListeningKeybind and not WasProcessedByGame and Library:GetInputName( Input ) == MenuKeyName then
+            Library:ClosePopup()
+            Library.Items.Enabled = not Library.Items.Enabled
+        end
+    end)
+
+    return setmetatable( WindowComponent , Library )
+end
+
+function Library:Tab( Properties )
+    local ParentWindow = self
+    local TabComponent = {
+        Name = Properties.Name or "Tab";
+        IsActive = false;
+        Items = {};
+    }
+
+    local Items = TabComponent.Items
+
+    Items.Button = Library:CreateInstance( "TextButton" , {
+        Parent = ParentWindow.Items.TabButtons;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 0 , 128 , 1 , 0 );
+        LayoutOrder = #ParentWindow.Tabs + 1;
+    })
+    Library:CreateText( Items.Button , TabComponent.Name , NewUDim2( 1 , 0 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , CenterAlignment , Library.BoldFont , 12 )
+
+    Items.UnderLine = Library:CreateInstance( "Frame" , {
+        Parent = Items.Button;
+        Position = NewUDim2( 0 , 0 , 1 , -2 );
+        Size = NewUDim2( 1 , 0 , 0 , 2 );
+        BackgroundColor3 = Theme.Colors.LineColor;
+    })
+    Library:RegisterTheme( Items.UnderLine , "AccentColor" , "BackgroundColor3" , function() return TabComponent.IsActive end )
+    Library:RegisterTheme( Items.UnderLine , "LineColor" , "BackgroundColor3" , function() return not TabComponent.IsActive end )
+
+    Items.Page = Library:CreateInstance( "Frame" , {
+        Parent = ParentWindow.Items.PageHolder;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        Visible = false;
+    })
+
+    local function CreateColumn( HorizontalPosition )
+        local Column = Library:CreateInstance( "ScrollingFrame" , {
+            Parent = Items.Page;
+            BackgroundTransparency = 1;
+            Position = NewUDim2( 0 , HorizontalPosition - 2 , 0 , 4 );
+            Size = NewUDim2( 0 , 194 , 1 , -8 );
+            CanvasSize = NewUDim2( 0 , 0 , 0 , 0 );
+            AutomaticCanvasSize = Enum.AutomaticSize.Y;
+            ScrollBarThickness = 1;
+            ScrollBarImageColor3 = Theme.Colors.AccentColor;
+            TopImage = Library.Images.Scrollbar;
+            MidImage = Library.Images.Scrollbar;
+            BottomImage = Library.Images.Scrollbar;
+            ScrollingDirection = Enum.ScrollingDirection.Y;
+        })
+        Library:RegisterTheme( Column , "AccentColor" , "ScrollBarImageColor3" )
+        Library:CreateInstance( "UIListLayout" , {
+            Parent = Column;
+            Padding = NewUDim( 0 , 16 );
+            SortOrder = Enum.SortOrder.LayoutOrder;
+        })
+        Library:CreateInstance( "UIPadding" , {
+            Parent = Column;
+            PaddingTop = NewUDim( 0 , 8 );
+            PaddingBottom = NewUDim( 0 , 8 );
+            PaddingLeft = NewUDim( 0 , 2 );
+            PaddingRight = NewUDim( 0 , 4 );
+        })
+        Column:GetPropertyChangedSignal( "CanvasPosition" ):Connect( function()
+            Library:ClosePopup()
+        end)
+        return Column
+    end
+
+    Items.Left = CreateColumn( 10 )
+    Items.Right = CreateColumn( 212 )
+
+    function TabComponent.Open()
+        Library:ClosePopup()
+        for _ , OtherTab in ParentWindow.Tabs do
+            local IsThisTab = OtherTab == TabComponent
+            OtherTab.IsActive = IsThisTab
+            OtherTab.Items.Page.Visible = IsThisTab
+            Library:PlayTween( OtherTab.Items.UnderLine , { BackgroundColor3 = IsThisTab and Theme.Colors.AccentColor or Theme.Colors.LineColor } )
+        end
+    end
+
+    Items.Button.MouseButton1Click:Connect( TabComponent.Open )
+
+    table.insert( ParentWindow.Tabs , TabComponent )
+    if #ParentWindow.Tabs == 1 then
+        TabComponent.Open()
+    end
+
+    return setmetatable( TabComponent , Library )
+end
+
+function Library:Section( Properties )
+    local SectionComponent = {
+        Name = Properties.Name or "Section";
+        Side = Properties.Side or "Left";
+        Items = {};
+    }
+
+    local Items = SectionComponent.Items
+
+    Items.Section = Library:CreateInstance( "Frame" , {
+        Parent = self.Items[SectionComponent.Side];
+        Size = NewUDim2( 1 , 0 , 0 , 0 );
+        AutomaticSize = Enum.AutomaticSize.Y;
+        BackgroundColor3 = Theme.Colors.BackgroundColor;
+    })
+    Library:RegisterTheme( Items.Section , "BackgroundColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Section , "OutlineColor" , OuterStroke )
+    Library:AddStroke( Items.Section , "InlineColor" , InnerStroke )
+
+    Items.TitleBackground = Library:CreateInstance( "Frame" , {
+        Parent = Items.Section;
+        AnchorPoint = NewVector2( 0.5 , 0.5 );
+        Position = NewUDim2( 0.5 , 0 , 0 , 0 );
+        Size = NewUDim2( 0 , Library:MeasureText( SectionComponent.Name ) + 10 , 0 , 14 );
+        BackgroundColor3 = Theme.Colors.BackgroundColor;
+        ZIndex = 2;
+    })
+    Library:RegisterTheme( Items.TitleBackground , "BackgroundColor" , "BackgroundColor3" )
+    Library:CreateText( Items.TitleBackground , SectionComponent.Name , NewUDim2( 1 , 0 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , CenterAlignment , Library.RegularFont , 12 , 3 )
+
+    Items.Elements = Library:CreateInstance( "Frame" , {
+        Parent = Items.Section;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 0 );
+        AutomaticSize = Enum.AutomaticSize.Y;
+    })
+    Library:CreateInstance( "UIListLayout" , {
+        Parent = Items.Elements;
+        Padding = NewUDim( 0 , 8 );
+        SortOrder = Enum.SortOrder.LayoutOrder;
+    })
+    Library:CreateInstance( "UIPadding" , {
+        Parent = Items.Elements;
+        PaddingTop = NewUDim( 0 , 12 );
+        PaddingBottom = NewUDim( 0 , 10 );
+        PaddingLeft = NewUDim( 0 , 7 );
+        PaddingRight = NewUDim( 0 , 7 );
+    })
+
+    return setmetatable( SectionComponent , Library )
+end
+
+function Library:Label( Properties )
+    local LabelComponent = {
+        Name = Properties.Name or "Label";
+        RightWidgets = {};
+        Items = {};
+    }
+
+    local Items = LabelComponent.Items
+    Items.Object = Library:CreateInstance( "Frame" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 12 );
+    })
+    Library:CreateText( Items.Object , LabelComponent.Name , NewUDim2( 1 , -30 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+
+    return setmetatable( LabelComponent , Library )
+end
+
+function Library:Button( Properties )
+    local ButtonComponent = {
+        Name = Properties.Name or "Button";
+        Callback = Properties.Callback or function() end;
+        Items = {};
+    }
+
+    local Items = ButtonComponent.Items
+
+    Items.Holder = Library:CreateInstance( "Frame" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 16 );
+    })
+
+    Items.Object = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Holder;
+        Position = NewUDim2( 0 , 0 , 0 , 1 );
+        Size = NewUDim2( 1 , 0 , 0 , 14 );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+    })
+    Library:RegisterTheme( Items.Object , "ControlColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Object , "OutlineColor" , OuterStroke )
+    Library:CreateText( Items.Object , ButtonComponent.Name , NewUDim2( 1 , 0 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , CenterAlignment , Library.RegularFont , 12 )
+
+    Items.Object.MouseEnter:Connect( function()
+        Library:PlayTween( Items.Object , { BackgroundColor3 = Theme.Colors.HoverColor } )
+    end)
+    Items.Object.MouseLeave:Connect( function()
+        Library:PlayTween( Items.Object , { BackgroundColor3 = Theme.Colors.ControlColor } )
+    end)
+    Items.Object.MouseButton1Click:Connect( function()
+        ButtonComponent.Callback()
+    end)
+
+    return setmetatable( ButtonComponent , Library )
+end
+
+function Library:Toggle( Properties )
+    local ToggleComponent = {
+        Name = Properties.Name or "Toggle";
+        Flag = Properties.Flag or Properties.Name or "Toggle";
+        Enabled = Properties.Default or false;
+        Callback = Properties.Callback or function() end;
+        RightWidgets = {};
+        Items = {};
+    }
+
+    local Items = ToggleComponent.Items
+    Items.Object = Library:CreateInstance( "TextButton" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 12 );
+    })
+
+    Items.Box = Library:CreateInstance( "Frame" , {
+        Parent = Items.Object;
+        Position = NewUDim2( 0 , 1 , 0 , 1 );
+        Size = NewUDim2( 0 , 10 , 0 , 10 );
+        BackgroundColor3 = Theme.Colors.UncheckedColor;
+    })
+    Library:RegisterTheme( Items.Box , "AccentColor" , "BackgroundColor3" , function() return ToggleComponent.Enabled end )
+    Library:RegisterTheme( Items.Box , "UncheckedColor" , "BackgroundColor3" , function() return not ToggleComponent.Enabled end )
+    Library:AddStroke( Items.Box , "OutlineColor" , OuterStroke )
+
+    Library:CreateText( Items.Object , ToggleComponent.Name , NewUDim2( 1 , -18 , 1 , 0 ) , NewUDim2( 0 , 18 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+
+    function ToggleComponent.Set( NewValue )
+        ToggleComponent.Enabled = NewValue
+        Library.Flags[ToggleComponent.Flag] = NewValue
+        Library:PlayTween( Items.Box , { BackgroundColor3 = NewValue and Theme.Colors.AccentColor or Theme.Colors.UncheckedColor } )
+        ToggleComponent.Callback( NewValue )
+    end
+
+    Items.Object.MouseButton1Click:Connect( function()
+        ToggleComponent.Set( not ToggleComponent.Enabled )
+    end)
+    Items.Object.MouseEnter:Connect( function()
+        if not ToggleComponent.Enabled then
+            Library:PlayTween( Items.Box , { BackgroundColor3 = Theme.Colors.HoverColor } )
+        end
+    end)
+    Items.Object.MouseLeave:Connect( function()
+        Library:PlayTween( Items.Box , { BackgroundColor3 = ToggleComponent.Enabled and Theme.Colors.AccentColor or Theme.Colors.UncheckedColor } )
+    end)
+
+    ToggleComponent.Set( ToggleComponent.Enabled )
+    Library:RegisterFlag( ToggleComponent , Properties , ToggleComponent.Set )
+
+    return setmetatable( ToggleComponent , Library )
+end
+
+function Library:Slider( Properties )
+    local SliderComponent = {
+        Name = Properties.Name or "Slider";
+        Flag = Properties.Flag or Properties.Name or "Slider";
+        Minimum = Properties.Minimum or 0;
+        Maximum = Properties.Maximum or 100;
+        Increment = Properties.Increment or 1;
+        Suffix = Properties.Suffix or "";
+        Callback = Properties.Callback or function() end;
+        Items = {};
+    }
+    SliderComponent.Value = Properties.Default or SliderComponent.Minimum
+
+    local Items = SliderComponent.Items
+    Items.Object = Library:CreateInstance( "Frame" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 24 );
+    })
+    Library:CreateText( Items.Object , SliderComponent.Name , NewUDim2( 0.6 , 0 , 0 , 12 ) , NewUDim2( 0 , 0 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+    local _ , ValueShadow , ValueLabel = Library:CreateText( Items.Object , "" , NewUDim2( 0.4 , -1 , 0 , 12 ) , NewUDim2( 0.6 , 0 , 0 , 0 ) , RightAlignment , Library.RegularFont , 12 )
+
+    Items.Bar = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Object;
+        Position = NewUDim2( 0 , 0 , 0 , 16 );
+        Size = NewUDim2( 1 , 0 , 0 , 7 );
+        BackgroundColor3 = Theme.Colors.UncheckedColor;
+    })
+    Library:RegisterTheme( Items.Bar , "UncheckedColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Bar , "OutlineColor" , OuterStroke )
+
+    Items.Fill = Library:CreateInstance( "Frame" , {
+        Parent = Items.Bar;
+        Size = NewUDim2( 0 , 0 , 1 , 0 );
+        BackgroundColor3 = Theme.Colors.AccentColor;
+    })
+    Library:RegisterTheme( Items.Fill , "AccentColor" , "BackgroundColor3" )
+
+    function SliderComponent.Set( NewValue )
+        NewValue = math.clamp( NewValue , SliderComponent.Minimum , SliderComponent.Maximum )
+        NewValue = math.floor( NewValue / SliderComponent.Increment + 0.5 ) * SliderComponent.Increment
+        NewValue = tonumber( string.format( "%.3f" , NewValue ) )
+
+        SliderComponent.Value = NewValue
+        Library.Flags[SliderComponent.Flag] = NewValue
+
+        local Percent = ( NewValue - SliderComponent.Minimum ) / ( SliderComponent.Maximum - SliderComponent.Minimum )
+        Items.Fill.Size = NewUDim2( Percent , 0 , 1 , 0 )
+        Library:SetLabelText( ValueShadow , ValueLabel , tostring( NewValue ) .. SliderComponent.Suffix )
+        SliderComponent.Callback( NewValue )
+    end
+
+    local IsDragging = false
+
+    local function SetFromMouse()
+        local BarPosition , BarSize = Items.Bar.AbsolutePosition , Items.Bar.AbsoluteSize
+        local Percent = math.clamp( ( LocalMouse.X - BarPosition.X ) / BarSize.X , 0 , 1 )
+        SliderComponent.Set( SliderComponent.Minimum + ( SliderComponent.Maximum - SliderComponent.Minimum ) * Percent )
+    end
+
+    Items.Bar.MouseButton1Down:Connect( function()
+        IsDragging = true
+        SetFromMouse()
+    end)
+    Library:Connect( UserInputService.InputChanged , function( Input )
+        if IsDragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
+            SetFromMouse()
+        end
+    end)
+    Library:Connect( UserInputService.InputEnded , function( Input )
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            IsDragging = false
+        end
+    end)
+
+    SliderComponent.Set( SliderComponent.Value )
+    Library:RegisterFlag( SliderComponent , Properties , SliderComponent.Set )
+
+    return setmetatable( SliderComponent , Library )
+end
+
+function Library:Dropdown( Properties )
+    local DropdownComponent = {
+        Name = Properties.Name or "Dropdown";
+        Flag = Properties.Flag or Properties.Name or "Dropdown";
+        Options = Properties.Options or {};
+        Multi = Properties.Multi or false;
+        Callback = Properties.Callback or function() end;
+        IsOpen = false;
+        OptionLabels = {};
+        Items = {};
+    }
+
+    if DropdownComponent.Multi then
+        DropdownComponent.Value = Properties.Default or {}
+    else
+        DropdownComponent.Value = Properties.Default or DropdownComponent.Options[1]
+    end
+
+    local Items = DropdownComponent.Items
+    local OptionHeight = 14
+
+    Items.Object = Library:CreateInstance( "Frame" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 32 );
+    })
+    Library:CreateText( Items.Object , DropdownComponent.Name , NewUDim2( 1 , 0 , 0 , 12 ) , NewUDim2( 0 , 0 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+
+    Items.Button = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Object;
+        Position = NewUDim2( 0 , 0 , 0 , 16 );
+        Size = NewUDim2( 1 , 0 , 0 , 15 );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+    })
+    Library:RegisterTheme( Items.Button , "ControlColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Button , "OutlineColor" , OuterStroke )
+
+    local _ , ValueShadow , ValueLabel = Library:CreateText( Items.Button , "" , NewUDim2( 1 , -16 , 1 , 0 ) , NewUDim2( 0 , 4 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+    ValueLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    ValueShadow.TextTruncate = Enum.TextTruncate.AtEnd
+
+    for _ , Layer in { { Shift = 1; ThemeName = "ShadowColor"; ZIndex = 2 } , { Shift = 0; ThemeName = "TextColor"; ZIndex = 3 } } do
+        for RowIndex = 0 , 2 do
+            local ArrowRow = Library:CreateInstance( "Frame" , {
+                Parent = Items.Button;
+                Position = NewUDim2( 1 , -10 + RowIndex + Layer.Shift , 0 , 6 + RowIndex + Layer.Shift );
+                Size = NewUDim2( 0 , 5 - RowIndex * 2 , 0 , 1 );
+                BackgroundColor3 = Theme.Colors[Layer.ThemeName];
+                ZIndex = Layer.ZIndex;
+            })
+            Library:RegisterTheme( ArrowRow , Layer.ThemeName , "BackgroundColor3" )
+        end
+    end
+
+    Items.List = Library:CreateInstance( "Frame" , {
+        Parent = Library.Other;
+        Size = NewUDim2( 0 , 0 , 0 , 0 );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+        ZIndex = 10;
+    })
+    Library:RegisterTheme( Items.List , "ControlColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.List , "OutlineColor" , OuterStroke )
+
+    local function IsOptionSelected( OptionName )
+        if DropdownComponent.Multi then
+            return table.find( DropdownComponent.Value , OptionName ) ~= nil
+        end
+        return DropdownComponent.Value == OptionName
+    end
+
+    function DropdownComponent.Set( NewValue )
+        DropdownComponent.Value = NewValue
+        Library.Flags[DropdownComponent.Flag] = NewValue
+
+        local DisplayText
+        if DropdownComponent.Multi then
+            DisplayText = #NewValue == 0 and "None" or table.concat( NewValue , ", " )
+        else
+            DisplayText = NewValue ~= nil and tostring( NewValue ) or "None"
+        end
+        Library:SetLabelText( ValueShadow , ValueLabel , DisplayText )
+
+        for OptionName , OptionLabel in DropdownComponent.OptionLabels do
+            OptionLabel.TextColor3 = IsOptionSelected( OptionName ) and Theme.Colors.AccentColor or Theme.Colors.TextColor
+        end
+
+        DropdownComponent.Callback( NewValue )
+    end
+
+    local function BuildOptionButtons()
+        for _ , ExistingChild in Items.List:GetChildren() do
+            if ExistingChild:IsA( "TextButton" ) then
+                ExistingChild:Destroy()
+            end
+        end
+        DropdownComponent.OptionLabels = {}
+
+        for OptionIndex , OptionName in DropdownComponent.Options do
+            local OptionButton = Library:CreateInstance( "TextButton" , {
+                Parent = Items.List;
+                Position = NewUDim2( 0 , 0 , 0 , ( OptionIndex - 1 ) * OptionHeight );
+                Size = NewUDim2( 1 , 0 , 0 , OptionHeight );
+                BackgroundColor3 = Theme.Colors.HoverColor;
+                BackgroundTransparency = 1;
+                ZIndex = 10;
+            })
+            local _ , _ , OptionLabel = Library:CreateText( OptionButton , OptionName , NewUDim2( 1 , -8 , 1 , 0 ) , NewUDim2( 0 , 4 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 , 10 )
+            DropdownComponent.OptionLabels[OptionName] = OptionLabel
+            Library:RegisterTheme( OptionLabel , "AccentColor" , "TextColor3" , function() return IsOptionSelected( OptionName ) end )
+
+            OptionButton.MouseEnter:Connect( function() OptionButton.BackgroundTransparency = 0 end )
+            OptionButton.MouseLeave:Connect( function() OptionButton.BackgroundTransparency = 1 end )
+
+            OptionButton.MouseButton1Click:Connect( function()
+                if DropdownComponent.Multi then
+                    local SelectedLookup = {}
+                    for _ , SelectedName in DropdownComponent.Value do
+                        SelectedLookup[SelectedName] = true
+                    end
+                    SelectedLookup[OptionName] = not SelectedLookup[OptionName] or nil
+
+                    local NewList = {}
+                    for _ , EachOption in DropdownComponent.Options do
+                        if SelectedLookup[EachOption] then
+                            table.insert( NewList , EachOption )
+                        end
+                    end
+                    DropdownComponent.Set( NewList )
+                else
+                    DropdownComponent.Set( OptionName )
+                    DropdownComponent.SetOpen( false )
+                end
+            end)
+        end
+    end
+
+    function DropdownComponent.SetOptions( NewOptions )
+        DropdownComponent.Options = NewOptions
+        BuildOptionButtons()
+
+        if DropdownComponent.Multi then
+            local KeptValues = {}
+            for _ , SelectedName in DropdownComponent.Value do
+                if table.find( NewOptions , SelectedName ) then
+                    table.insert( KeptValues , SelectedName )
+                end
+            end
+            DropdownComponent.Set( KeptValues )
+        else
+            if not table.find( NewOptions , DropdownComponent.Value ) then
+                DropdownComponent.Value = NewOptions[1]
+            end
+            DropdownComponent.Set( DropdownComponent.Value )
+        end
+    end
+
+    function DropdownComponent.SetOpen( ShouldOpen )
+        if ShouldOpen and #DropdownComponent.Options == 0 then
+            return
+        end
+
+        DropdownComponent.IsOpen = ShouldOpen
+        if ShouldOpen then
+            Library:ClosePopup()
+            local ButtonPosition , ButtonSize = Items.Button.AbsolutePosition , Items.Button.AbsoluteSize
+            Items.List.Position = OffsetUDim2( ButtonPosition.X , ButtonPosition.Y + ButtonSize.Y + 2 )
+            Items.List.Size = NewUDim2( 0 , ButtonSize.X , 0 , #DropdownComponent.Options * OptionHeight )
+            Items.List.Parent = Library.Items
+            Library.CurrentPopup = { Frame = Items.List; Button = Items.Button; Close = function() DropdownComponent.SetOpen( false ) end }
+        else
+            Items.List.Parent = Library.Other
+            if Library.CurrentPopup and Library.CurrentPopup.Frame == Items.List then
+                Library.CurrentPopup = nil
+            end
+        end
+    end
+
+    Items.Button.MouseButton1Click:Connect( function()
+        DropdownComponent.SetOpen( not DropdownComponent.IsOpen )
+    end)
+
+    DropdownComponent.SetOptions( DropdownComponent.Options )
+    Library:RegisterFlag( DropdownComponent , Properties , DropdownComponent.Set )
+
+    return setmetatable( DropdownComponent , Library )
+end
+
+function Library:MultiDropdown( Properties )
+    Properties.Multi = true
+    return Library.Dropdown( self , Properties )
+end
+
+function Library:Textbox( Properties )
+    local TextboxComponent = {
+        Name = Properties.Name or "Textbox";
+        Flag = Properties.Flag or Properties.Name or "Textbox";
+        Value = Properties.Default or "";
+        Placeholder = Properties.Placeholder or "";
+        Callback = Properties.Callback or function() end;
+        Items = {};
+    }
+
+    local Items = TextboxComponent.Items
+    Items.Object = Library:CreateInstance( "Frame" , {
+        Parent = self.Items.Elements;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 0 , 32 );
+    })
+    Library:CreateText( Items.Object , TextboxComponent.Name , NewUDim2( 1 , 0 , 0 , 12 ) , NewUDim2( 0 , 0 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+
+    Items.Box = Library:CreateInstance( "TextBox" , {
+        Parent = Items.Object;
+        Position = NewUDim2( 0 , 0 , 0 , 16 );
+        Size = NewUDim2( 1 , 0 , 0 , 15 );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+        FontFace = Library.RegularFont;
+        TextSize = 12;
+        TextColor3 = Theme.Colors.TextColor;
+        PlaceholderText = TextboxComponent.Placeholder;
+        PlaceholderColor3 = Theme.Colors.TextColor;
+        Text = TextboxComponent.Value;
+        ClearTextOnFocus = false;
+        TextXAlignment = LeftAlignment;
+    })
+    Library:RegisterTheme( Items.Box , "ControlColor" , "BackgroundColor3" )
+    Library:RegisterTheme( Items.Box , "TextColor" , "TextColor3" )
+    Library:RegisterTheme( Items.Box , "TextColor" , "PlaceholderColor3" )
+    Library:AddStroke( Items.Box , "OutlineColor" , OuterStroke )
+    Library:CreateInstance( "UIPadding" , { Parent = Items.Box; PaddingLeft = NewUDim( 0 , 4 ); } )
+
+    function TextboxComponent.Set( NewText )
+        TextboxComponent.Value = NewText
+        Items.Box.Text = NewText
+        Library.Flags[TextboxComponent.Flag] = NewText
+        TextboxComponent.Callback( NewText )
+    end
+
+    Items.Box.FocusLost:Connect( function()
+        TextboxComponent.Set( Items.Box.Text )
+    end)
+
+    TextboxComponent.Set( TextboxComponent.Value )
+    Library:RegisterFlag( TextboxComponent , Properties , TextboxComponent.Set )
+
+    return setmetatable( TextboxComponent , Library )
+end
+
+function Library:Keybind( Properties )
+    local KeybindComponent = {
+        Name = Properties.Name or "Keybind";
+        Flag = Properties.Flag or Properties.Name or "Keybind";
+        RightWidgets = self.RightWidgets;
+        Value = Properties.Default or "None";
+        Mode = Properties.Mode or "Toggle";
+        Active = false;
+        Callback = Properties.Callback or function() end;
+        IsListening = false;
+        IsOpen = false;
+        ModeLabels = {};
+        Items = {};
+    }
+    KeybindComponent.Active = KeybindComponent.Mode == "Always"
+    Library.Flags[KeybindComponent.Flag .. "Active"] = KeybindComponent.Active
+
+    local Items = KeybindComponent.Items
+    local ModeNames = { "Toggle" , "Hold" , "Always" , "UnBind" }
+    local ModeHeight = 14
+    local ModeWidth = 46
+
+    local IsAttached = self.Items.Elements == nil
+    local ButtonHeight = IsAttached and 12 or 14
+
+    if IsAttached then
+        Items.Object = self.Items.Object
+    else
+        Items.Object = Library:CreateInstance( "Frame" , {
+            Parent = self.Items.Elements;
+            BackgroundTransparency = 1;
+            Size = NewUDim2( 1 , 0 , 0 , 16 );
+        })
+        Library:CreateText( Items.Object , KeybindComponent.Name , NewUDim2( 1 , -50 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 )
+    end
+
+    Items.Button = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Object;
+        AnchorPoint = NewVector2( 1 , 0.5 );
+        Position = NewUDim2( 1 , 0 , 0.5 , 0 );
+        Size = NewUDim2( 0 , 30 , 0 , ButtonHeight );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+    })
+    if IsAttached then
+        table.insert( self.RightWidgets , { Instance = Items.Button } )
+    end
+    Library:RegisterTheme( Items.Button , "ControlColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Button , "OutlineColor" , OuterStroke )
+    local _ , KeyShadow , KeyLabel = Library:CreateText( Items.Button , "" , NewUDim2( 1 , 0 , 1 , 0 ) , NewUDim2( 0 , 0 , 0 , 0 ) , CenterAlignment , Library.RegularFont , 12 )
+
+    Items.ModeList = Library:CreateInstance( "Frame" , {
+        Parent = Library.Other;
+        Size = NewUDim2( 0 , ModeWidth , 0 , #ModeNames * ModeHeight );
+        BackgroundColor3 = Theme.Colors.ControlColor;
+        ZIndex = 10;
+    })
+    Library:RegisterTheme( Items.ModeList , "ControlColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.ModeList , "OutlineColor" , OuterStroke )
+
+    local function ShowText( TextToShow )
+        Library:SetLabelText( KeyShadow , KeyLabel , TextToShow )
+        Items.Button.Size = NewUDim2( 0 , Library:MeasureText( TextToShow ) + 12 , 0 , ButtonHeight )
+        if IsAttached then
+            Library:LayoutRight( self.RightWidgets )
+        end
+    end
+
+    local function SetActive( NewActive )
+        if KeybindComponent.Active == NewActive then
+            return
+        end
+        KeybindComponent.Active = NewActive
+        Library.Flags[KeybindComponent.Flag .. "Active"] = NewActive
+        KeybindComponent.Callback( NewActive )
+    end
+
+    function KeybindComponent.Set( NewKeyName )
+        KeybindComponent.Value = NewKeyName
+        Library.Flags[KeybindComponent.Flag] = NewKeyName
+        ShowText( "[" .. ( Library.ShortKeyNames[NewKeyName] or NewKeyName ) .. "]" )
+        if NewKeyName == "None" and KeybindComponent.Mode ~= "Always" then
+            SetActive( false )
+        end
+    end
+
+    function KeybindComponent.SetMode( NewMode )
+        KeybindComponent.Mode = NewMode
+        Library.Flags[KeybindComponent.Flag .. "Mode"] = NewMode
+
+        for ModeName , ModeLabel in KeybindComponent.ModeLabels do
+            ModeLabel.TextColor3 = ModeName == NewMode and Theme.Colors.AccentColor or Theme.Colors.TextColor
+        end
+
+        SetActive( NewMode == "Always" )
+    end
+
+    function KeybindComponent.SetOpen( ShouldOpen )
+        KeybindComponent.IsOpen = ShouldOpen
+        if ShouldOpen then
+            Library:ClosePopup()
+            local ButtonPosition , ButtonSize = Items.Button.AbsolutePosition , Items.Button.AbsoluteSize
+            Items.ModeList.Position = OffsetUDim2( ButtonPosition.X + ButtonSize.X + 3 , ButtonPosition.Y )
+            Items.ModeList.Parent = Library.Items
+            Library.CurrentPopup = { Frame = Items.ModeList; Button = Items.Button; Close = function() KeybindComponent.SetOpen( false ) end }
+        else
+            Items.ModeList.Parent = Library.Other
+            if Library.CurrentPopup and Library.CurrentPopup.Frame == Items.ModeList then
+                Library.CurrentPopup = nil
+            end
+        end
+    end
+
+    for ModeIndex , ModeName in ModeNames do
+        local ModeButton = Library:CreateInstance( "TextButton" , {
+            Parent = Items.ModeList;
+            Position = NewUDim2( 0 , 0 , 0 , ( ModeIndex - 1 ) * ModeHeight );
+            Size = NewUDim2( 1 , 0 , 0 , ModeHeight );
+            BackgroundColor3 = Theme.Colors.HoverColor;
+            BackgroundTransparency = 1;
+            ZIndex = 10;
+        })
+        local _ , _ , ModeLabel = Library:CreateText( ModeButton , ModeName , NewUDim2( 1 , -8 , 1 , 0 ) , NewUDim2( 0 , 4 , 0 , 0 ) , LeftAlignment , Library.RegularFont , 12 , 10 )
+
+        if ModeName ~= "UnBind" then
+            KeybindComponent.ModeLabels[ModeName] = ModeLabel
+            Library:RegisterTheme( ModeLabel , "AccentColor" , "TextColor3" , function() return KeybindComponent.Mode == ModeName end )
+        end
+
+        ModeButton.MouseEnter:Connect( function() ModeButton.BackgroundTransparency = 0 end )
+        ModeButton.MouseLeave:Connect( function() ModeButton.BackgroundTransparency = 1 end )
+
+        ModeButton.MouseButton1Click:Connect( function()
+            if ModeName == "UnBind" then
+                KeybindComponent.Set( "None" )
+            else
+                KeybindComponent.SetMode( ModeName )
+            end
+            KeybindComponent.SetOpen( false )
+        end)
+    end
+
+    Items.Button.MouseButton1Click:Connect( function()
+        Library:ClosePopup()
+        KeybindComponent.IsListening = true
+        Library.ListeningKeybind = true
+        ShowText( "[...]" )
+    end)
+    Items.Button.MouseButton2Click:Connect( function()
+        KeybindComponent.SetOpen( not KeybindComponent.IsOpen )
+    end)
+
+    Library:Connect( UserInputService.InputBegan , function( Input , WasProcessedByGame )
+        local InputName = Library:GetInputName( Input )
+        if not InputName then
+            return
+        end
+
+        if KeybindComponent.IsListening then
+            KeybindComponent.IsListening = false
+            KeybindComponent.Set( InputName == "Escape" and "None" or InputName )
+            task.defer( function() Library.ListeningKeybind = false end )
+        elseif not WasProcessedByGame and KeybindComponent.Value ~= "None" and InputName == KeybindComponent.Value then
+            if KeybindComponent.Mode == "Toggle" then
+                SetActive( not KeybindComponent.Active )
+            elseif KeybindComponent.Mode == "Hold" then
+                SetActive( true )
+            end
+        end
+    end)
+
+    Library:Connect( UserInputService.InputEnded , function( Input )
+        if KeybindComponent.Mode == "Hold" and KeybindComponent.Value ~= "None" and Library:GetInputName( Input ) == KeybindComponent.Value then
+            SetActive( false )
+        end
+    end)
+
+    KeybindComponent.Set( KeybindComponent.Value )
+    KeybindComponent.SetMode( KeybindComponent.Mode )
+    Library:RegisterFlag( KeybindComponent , Properties , KeybindComponent.Set )
+    if Properties.SaveInConfig ~= false then
+        Library.FlagSetters[KeybindComponent.Flag .. "Mode"] = KeybindComponent.SetMode
+    end
+
+    return setmetatable( KeybindComponent , Library )
+end
+
+function Library:CreateChecker( ParentInstance , SquareSize , Width , Height , ZIndex )
+    local Container = Library:CreateInstance( "Frame" , {
+        Parent = ParentInstance;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+        ClipsDescendants = true;
+        ZIndex = ZIndex;
+    })
+    for Row = 0 , math.ceil( Height / SquareSize ) - 1 do
+        for Column = 0 , math.ceil( Width / SquareSize ) - 1 do
+            if ( Row + Column ) % 2 == 1 then
+                Library:CreateInstance( "Frame" , {
+                    Parent = Container;
+                    Position = OffsetUDim2( Column * SquareSize , Row * SquareSize );
+                    Size = OffsetUDim2( SquareSize , SquareSize );
+                    BackgroundColor3 = ColorFromRGB( 190 , 190 , 190 );
+                    ZIndex = ZIndex;
+                })
+            end
+        end
+    end
+    return Container
+end
+
+function Library:Colorpicker( Properties )
+    local ColorpickerComponent = {
+        Name = Properties.Name or "Colorpicker";
+        Flag = Properties.Flag or Properties.Name or "Colorpicker";
+        Color = Properties.Default or ColorFromRGB( 255 , 255 , 255 );
+        HasAlpha = Properties.Alpha or false;
+        Alpha = 1;
+        Callback = Properties.Callback or function() end;
+        IsOpen = false;
+        Items = {};
+    }
+
+    local Hue , Saturation , Value = ColorpickerComponent.Color:ToHSV()
+
+    local Items = ColorpickerComponent.Items
+
+    Items.Swatch = Library:CreateInstance( "TextButton" , {
+        Parent = self.Items.Object;
+        AnchorPoint = NewVector2( 1 , 0.5 );
+        Size = NewUDim2( 0 , 20 , 0 , 10 );
+        BackgroundTransparency = 1;
+    })
+    Library:AddStroke( Items.Swatch , "OutlineColor" , OuterStroke )
+
+    Library:CreateChecker( Items.Swatch , 5 , 20 , 10 , 1 )
+
+    Items.SwatchColor = Library:CreateInstance( "Frame" , {
+        Parent = Items.Swatch;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        BackgroundColor3 = ColorpickerComponent.Color;
+        ZIndex = 2;
+    })
+
+    table.insert( self.RightWidgets , { Instance = Items.Swatch } )
+    Library:LayoutRight( self.RightWidgets )
+    Items.Object = self.Items.Object
+    ColorpickerComponent.RightWidgets = self.RightWidgets
+
+    local PopupWidth = 130
+    local PopupHeight = ColorpickerComponent.HasAlpha and 130 or 112
+
+    Items.Popup = Library:CreateInstance( "Frame" , {
+        Parent = Library.Other;
+        Size = NewUDim2( 0 , PopupWidth , 0 , PopupHeight );
+        BackgroundColor3 = Theme.Colors.BackgroundColor;
+        ZIndex = 10;
+    })
+    Library:RegisterTheme( Items.Popup , "BackgroundColor" , "BackgroundColor3" )
+    Library:AddStroke( Items.Popup , "OutlineColor" , OuterStroke )
+    Library:AddStroke( Items.Popup , "InlineColor" , InnerStroke )
+
+    Items.SaturationValueArea = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Popup;
+        Position = NewUDim2( 0 , 6 , 0 , 6 );
+        Size = NewUDim2( 0 , 100 , 0 , 100 );
+        BackgroundColor3 = ColorFromHSV( Hue , 1 , 1 );
+        ZIndex = 11;
+    })
+    Library:AddStroke( Items.SaturationValueArea , "OutlineColor" , OuterStroke )
+
+    Library:CreateInstance( "ImageLabel" , {
+        Parent = Items.SaturationValueArea;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        Image = Library.Images.Sat;
+        Rotation = 180;
+        ZIndex = 12;
+    })
+
+    Library:CreateInstance( "ImageLabel" , {
+        Parent = Items.SaturationValueArea;
+        BackgroundTransparency = 1;
+        Size = NewUDim2( 1 , 0 , 1 , 0 );
+        Image = Library.Images.Val;
+        ZIndex = 13;
+    })
+
+    Items.AreaCursor = Library:CreateInstance( "Frame" , {
+        Parent = Items.SaturationValueArea;
+        AnchorPoint = NewVector2( 0.5 , 0.5 );
+        Size = NewUDim2( 0 , 4 , 0 , 4 );
+        BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+        ZIndex = 14;
+    })
+    Library:AddStroke( Items.AreaCursor , "OutlineColor" , OuterStroke )
+
+    Items.HueBar = Library:CreateInstance( "TextButton" , {
+        Parent = Items.Popup;
+        Position = NewUDim2( 0 , 112 , 0 , 6 );
+        Size = NewUDim2( 0 , 12 , 0 , 100 );
+        BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+        ZIndex = 11;
+    })
+    Library:AddStroke( Items.HueBar , "OutlineColor" , OuterStroke )
+
+    Library:CreateInstance( "UIGradient" , {
+        Parent = Items.HueBar;
+        Rotation = 90;
+        Color = ColorSequence.new{
+            ColorSequenceKeypoint.new( 0 , ColorFromRGB( 255 , 0 , 0 ) ),
+            ColorSequenceKeypoint.new( 0.167 , ColorFromRGB( 255 , 255 , 0 ) ),
+            ColorSequenceKeypoint.new( 0.333 , ColorFromRGB( 0 , 255 , 0 ) ),
+            ColorSequenceKeypoint.new( 0.5 , ColorFromRGB( 0 , 255 , 255 ) ),
+            ColorSequenceKeypoint.new( 0.667 , ColorFromRGB( 0 , 0 , 255 ) ),
+            ColorSequenceKeypoint.new( 0.833 , ColorFromRGB( 255 , 0 , 255 ) ),
+            ColorSequenceKeypoint.new( 1 , ColorFromRGB( 255 , 0 , 0 ) )
+        };
+    })
+
+    Items.HueCursor = Library:CreateInstance( "Frame" , {
+        Parent = Items.HueBar;
+        AnchorPoint = NewVector2( 0.5 , 0.5 );
+        Size = NewUDim2( 1 , 2 , 0 , 2 );
+        BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+        ZIndex = 13;
+    })
+    Library:AddStroke( Items.HueCursor , "OutlineColor" , OuterStroke )
+
+    if ColorpickerComponent.HasAlpha then
+        Items.AlphaBar = Library:CreateInstance( "TextButton" , {
+            Parent = Items.Popup;
+            Position = NewUDim2( 0 , 6 , 0 , 112 );
+            Size = NewUDim2( 1 , -12 , 0 , 10 );
+            BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+            ZIndex = 11;
+        })
+        Library:AddStroke( Items.AlphaBar , "OutlineColor" , OuterStroke )
+
+        Library:CreateChecker( Items.AlphaBar , 5 , PopupWidth - 12 , 10 , 12 )
+
+        Items.AlphaFill = Library:CreateInstance( "Frame" , {
+            Parent = Items.AlphaBar;
+            Size = NewUDim2( 1 , 0 , 1 , 0 );
+            BackgroundColor3 = ColorpickerComponent.Color;
+            ZIndex = 13;
+        })
+        Library:CreateInstance( "UIGradient" , {
+            Parent = Items.AlphaFill;
+            Transparency = NumberSequence.new{ NumberSequenceKeypoint.new( 0 , 1 ) , NumberSequenceKeypoint.new( 1 , 0 ) };
+        })
+
+        Items.AlphaCursor = Library:CreateInstance( "Frame" , {
+            Parent = Items.AlphaBar;
+            AnchorPoint = NewVector2( 0.5 , 0.5 );
+            Size = NewUDim2( 0 , 2 , 1 , 2 );
+            BackgroundColor3 = ColorFromRGB( 255 , 255 , 255 );
+            ZIndex = 14;
+        })
+        Library:AddStroke( Items.AlphaCursor , "OutlineColor" , OuterStroke )
+    end
+
+    local function UpdateVisuals( IsInstant )
+        ColorpickerComponent.Color = ColorFromHSV( Hue , Saturation , Value )
+        Library.Flags[ColorpickerComponent.Flag] = ColorpickerComponent.Color
+        Items.SaturationValueArea.BackgroundColor3 = ColorFromHSV( Hue , 1 , 1 )
+        Items.SwatchColor.BackgroundColor3 = ColorpickerComponent.Color
+        Items.SwatchColor.BackgroundTransparency = ColorpickerComponent.HasAlpha and 1 - ColorpickerComponent.Alpha or 0
+
+        local AreaCursorPosition = NewUDim2( Saturation , 0 , 1 - Value , 0 )
+        local HueCursorPosition = NewUDim2( 0.5 , 0 , Hue , 0 )
+        local AlphaCursorPosition = NewUDim2( ColorpickerComponent.Alpha , 0 , 0.5 , 0 )
+
+        if ColorpickerComponent.HasAlpha then
+            Library.Flags[ColorpickerComponent.Flag .. "Alpha"] = ColorpickerComponent.Alpha
+            Items.AlphaFill.BackgroundColor3 = ColorpickerComponent.Color
+        end
+
+        if IsInstant then
+            Items.AreaCursor.Position = AreaCursorPosition
+            Items.HueCursor.Position = HueCursorPosition
+            if ColorpickerComponent.HasAlpha then
+                Items.AlphaCursor.Position = AlphaCursorPosition
+            end
+        else
+            Library:PlayTween( Items.AreaCursor , { Position = AreaCursorPosition } , 0.08 )
+            Library:PlayTween( Items.HueCursor , { Position = HueCursorPosition } , 0.08 )
+            if ColorpickerComponent.HasAlpha then
+                Library:PlayTween( Items.AlphaCursor , { Position = AlphaCursorPosition } , 0.08 )
+            end
+        end
+
+        ColorpickerComponent.Callback( ColorpickerComponent.Color , ColorpickerComponent.Alpha )
+    end
+
+    function ColorpickerComponent.Set( NewColor )
+        Hue , Saturation , Value = NewColor:ToHSV()
+        UpdateVisuals( false )
+    end
+
+    function ColorpickerComponent.SetAlpha( NewAlpha )
+        ColorpickerComponent.Alpha = math.clamp( NewAlpha , 0 , 1 )
+        UpdateVisuals( false )
+    end
+
+    function ColorpickerComponent.SetOpen( ShouldOpen )
+        ColorpickerComponent.IsOpen = ShouldOpen
+        if ShouldOpen then
+            Library:ClosePopup()
+            local SwatchPosition , SwatchSize = Items.Swatch.AbsolutePosition , Items.Swatch.AbsoluteSize
+            Items.Popup.Position = OffsetUDim2( SwatchPosition.X + SwatchSize.X - PopupWidth , SwatchPosition.Y + SwatchSize.Y + 4 )
+            Items.Popup.Parent = Library.Items
+            Library.CurrentPopup = { Frame = Items.Popup; Button = Items.Swatch; Close = function() ColorpickerComponent.SetOpen( false ) end }
+        else
+            Items.Popup.Parent = Library.Other
+            if Library.CurrentPopup and Library.CurrentPopup.Frame == Items.Popup then
+                Library.CurrentPopup = nil
+            end
+        end
+    end
+
+    local DraggingPart = nil
+
+    local function PickFromMouse()
+        if DraggingPart == "Area" then
+            local AreaPosition , AreaSize = Items.SaturationValueArea.AbsolutePosition , Items.SaturationValueArea.AbsoluteSize
+            Saturation = math.clamp( ( LocalMouse.X - AreaPosition.X ) / AreaSize.X , 0 , 1 )
+            Value = 1 - math.clamp( ( LocalMouse.Y - AreaPosition.Y ) / AreaSize.Y , 0 , 1 )
+        elseif DraggingPart == "Hue" then
+            local BarPosition , BarSize = Items.HueBar.AbsolutePosition , Items.HueBar.AbsoluteSize
+            Hue = math.clamp( ( LocalMouse.Y - BarPosition.Y ) / BarSize.Y , 0 , 1 )
+        elseif DraggingPart == "Alpha" then
+            local BarPosition , BarSize = Items.AlphaBar.AbsolutePosition , Items.AlphaBar.AbsoluteSize
+            ColorpickerComponent.Alpha = math.clamp( ( LocalMouse.X - BarPosition.X ) / BarSize.X , 0 , 1 )
+        end
+        UpdateVisuals( false )
+    end
+
+    Items.SaturationValueArea.MouseButton1Down:Connect( function()
+        DraggingPart = "Area"
+        PickFromMouse()
+    end)
+    Items.HueBar.MouseButton1Down:Connect( function()
+        DraggingPart = "Hue"
+        PickFromMouse()
+    end)
+    if ColorpickerComponent.HasAlpha then
+        Items.AlphaBar.MouseButton1Down:Connect( function()
+            DraggingPart = "Alpha"
+            PickFromMouse()
+        end)
+    end
+    Items.Swatch.MouseButton1Click:Connect( function()
+        ColorpickerComponent.SetOpen( not ColorpickerComponent.IsOpen )
+    end)
+
+    Library:Connect( UserInputService.InputChanged , function( Input )
+        if DraggingPart and Input.UserInputType == Enum.UserInputType.MouseMovement then
+            PickFromMouse()
+        end
+    end)
+    Library:Connect( UserInputService.InputEnded , function( Input )
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            DraggingPart = nil
+        end
+    end)
+
+    UpdateVisuals( true )
+    Library:RegisterFlag( ColorpickerComponent , Properties , ColorpickerComponent.Set )
+    if ColorpickerComponent.HasAlpha and Properties.SaveInConfig ~= false then
+        Library.FlagSetters[ColorpickerComponent.Flag .. "Alpha"] = ColorpickerComponent.SetAlpha
+    end
+
+    return setmetatable( ColorpickerComponent , Library )
+end
+
+return Library
